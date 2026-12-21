@@ -40,6 +40,7 @@ export interface ExtensionsConfig {
   strict_model: boolean
   alert_webhook_url: string
   alert_cooldown: string
+  cookie_refresh_webhook_url?: string
   log_retention_days?: number
   default_image_response_format: 'b64_json' | 'url'
   media_host_enabled: boolean
@@ -178,6 +179,7 @@ export function ExtensionsSettingsCard() {
     strict_model: true,
     alert_webhook_url: '',
     alert_cooldown: '30m',
+    cookie_refresh_webhook_url: '',
     log_retention_days: 30,
     default_image_response_format: 'b64_json' as 'b64_json' | 'url',
     media_host_enabled: true,
@@ -196,6 +198,7 @@ export function ExtensionsSettingsCard() {
         strict_model: query.data.strict_model,
         alert_webhook_url: query.data.alert_webhook_url,
         alert_cooldown: query.data.alert_cooldown,
+        cookie_refresh_webhook_url: query.data.cookie_refresh_webhook_url ?? '',
         log_retention_days: query.data.log_retention_days ?? 30,
         default_image_response_format: query.data.default_image_response_format,
         media_host_enabled: query.data.media_host_enabled,
@@ -213,6 +216,7 @@ export function ExtensionsSettingsCard() {
         strict_model: form.strict_model,
         alert_webhook_url: form.alert_webhook_url,
         alert_cooldown: form.alert_cooldown,
+        cookie_refresh_webhook_url: form.cookie_refresh_webhook_url,
         log_retention_days: form.log_retention_days,
         default_image_response_format: form.default_image_response_format,
         media_host_enabled: form.media_host_enabled,
@@ -403,6 +407,16 @@ export function ExtensionsSettingsCard() {
               placeholder="30m"
             />
           </div>
+        </div>
+        <div className="mt-3">
+          <label className="mb-1 block text-xs font-medium text-foreground-muted">
+            Auto-refresh webhook URL (optional, no n8n required — triggered automatically on signed_out)
+          </label>
+          <Input
+            value={form.cookie_refresh_webhook_url}
+            onChange={(e) => setForm((f) => ({ ...f, cookie_refresh_webhook_url: e.target.value }))}
+            placeholder="http://camoufox-refresher:8088"
+          />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>

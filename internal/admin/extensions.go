@@ -21,6 +21,7 @@ type ExtensionsConfig struct {
 	StrictModel                bool   `json:"strict_model"`
 	AlertWebhookURL            string `json:"alert_webhook_url"`
 	AlertCooldown              string `json:"alert_cooldown"`
+	CookieRefreshWebhookURL    string `json:"cookie_refresh_webhook_url"`
 	LogRetentionDays           int    `json:"log_retention_days"`
 	DefaultImageResponseFormat string `json:"default_image_response_format"`
 	MediaHostEnabled           bool   `json:"media_host_enabled"`
@@ -39,6 +40,7 @@ type ExtensionsUpdate struct {
 	StrictModel                *bool   `json:"strict_model"`
 	AlertWebhookURL            *string `json:"alert_webhook_url"`
 	AlertCooldown              *string `json:"alert_cooldown"`
+	CookieRefreshWebhookURL    *string `json:"cookie_refresh_webhook_url"`
 	LogRetentionDays           *int    `json:"log_retention_days"`
 	DefaultImageResponseFormat *string `json:"default_image_response_format"`
 	MediaHostEnabled           *bool   `json:"media_host_enabled"`
@@ -73,6 +75,7 @@ func (h *handler) extensionsView(cfg config.Config) ExtensionsConfig {
 		StrictModel:                cfg.StrictModel,
 		AlertWebhookURL:            cfg.AlertWebhookURL,
 		AlertCooldown:              cooldown,
+		CookieRefreshWebhookURL:    cfg.CookieRefreshWebhookURL,
 		LogRetentionDays:           cfg.LogRetentionDays,
 		DefaultImageResponseFormat: cfg.DefaultImageResponseFormat,
 		MediaHostEnabled:           cfg.MediaHostEnabled,
@@ -143,6 +146,11 @@ func (h *handler) updateExtensions(c *gin.Context) {
 		url := strings.TrimSpace(*body.AlertWebhookURL)
 		next.AlertWebhookURL = url
 		envUpdates["ALERT_WEBHOOK_URL"] = url
+	}
+	if body.CookieRefreshWebhookURL != nil {
+		url := strings.TrimSpace(*body.CookieRefreshWebhookURL)
+		next.CookieRefreshWebhookURL = url
+		envUpdates["COOKIE_REFRESH_WEBHOOK_URL"] = url
 	}
 	if body.AlertCooldown != nil {
 		raw := strings.TrimSpace(*body.AlertCooldown)

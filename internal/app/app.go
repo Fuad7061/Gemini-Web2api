@@ -327,6 +327,7 @@ func (instance *Instance) Serve(ctx context.Context) error {
 
 	gemini.SetAllowModelDowngrade(cfg.AllowModelDowngrade)
 	alerts.Configure(cfg.AlertWebhookURL, cfg.AlertCooldown)
+	alerts.ConfigureRefresh(cfg.CookieRefreshWebhookURL, 15*time.Minute)
 	mediahost.Configure(mediahost.Config{
 		Enabled:         cfg.MediaHostEnabled,
 		Order:           cfg.MediaHostOrder,
@@ -378,6 +379,7 @@ func (instance *Instance) Serve(ctx context.Context) error {
 		adapter.SetContinueSession(next.ContinueSession)
 		gemini.SetAllowModelDowngrade(next.AllowModelDowngrade)
 		alerts.Configure(next.AlertWebhookURL, next.AlertCooldown)
+		alerts.ConfigureRefresh(next.CookieRefreshWebhookURL, 15*time.Minute)
 		mediahost.Configure(mediahost.Config{
 			Enabled:         next.MediaHostEnabled,
 			Order:           next.MediaHostOrder,

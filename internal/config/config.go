@@ -31,7 +31,7 @@ var Defaults = map[string]string{
 	"NONSTREAM_KEEPALIVE": "true", "FAKE_STREAM": "false",
 	"ACCOUNT_ORDER": "", "MODEL_ACCOUNTS": "", "MAX_ACCOUNT_SWITCHES": "", "MAX_QUOTA_SWITCHES": "off", "ACCOUNT_SWITCH_INTERVAL": "off",
 	"GUEST_POOL_SIZE": "1", "GUEST_ROUTING_MODE": "fallback", "MODEL_GUEST_ROUTING": "", "STRICT_MODEL": "true", "ALLOW_MODEL_DOWNGRADE": "false",
-	"ALERT_WEBHOOK_URL": "", "ALERT_COOLDOWN": "30m",
+	"ALERT_WEBHOOK_URL": "", "ALERT_COOLDOWN": "30m", "COOKIE_REFRESH_WEBHOOK_URL": "",
 	"DEFAULT_IMAGE_RESPONSE_FORMAT": "b64_json", "MEDIA_HOST_ENABLED": "true", "MEDIA_HOST_ORDER": "tmpfiles,imgbb,freeimage",
 	"IMGBB_API_KEY": "", "FREEIMAGE_API_KEY": "",
 }
@@ -110,6 +110,9 @@ type Config struct {
 	AllowModelDowngrade bool
 	// AlertWebhookURL is an optional webhook (e.g. n8n) for expiry, CAPTCHA, and downgrade alerts.
 	AlertWebhookURL string
+	// CookieRefreshWebhookURL is an optional HTTP hook (e.g. on-demand Camoufox refresher)
+	// triggered automatically on signed_out to renew cookies without n8n.
+	CookieRefreshWebhookURL string
 	// AlertCooldown deduplicates identical (event, account) alerts within this duration.
 	AlertCooldown time.Duration
 	// DefaultImageResponseFormat is b64_json or url when a caller omits response_format.
@@ -191,6 +194,7 @@ func Load() Config {
 		cfg.ModelGuestRouting = modelRouting
 	}
 	cfg.AlertWebhookURL = strings.TrimSpace(os.Getenv("ALERT_WEBHOOK_URL"))
+	cfg.CookieRefreshWebhookURL = strings.TrimSpace(os.Getenv("COOKIE_REFRESH_WEBHOOK_URL"))
 	cfg.DefaultImageResponseFormat = value("DEFAULT_IMAGE_RESPONSE_FORMAT")
 	cfg.MediaHostOrder = SplitList(value("MEDIA_HOST_ORDER"))
 	cfg.ImgBBAPIKey = strings.TrimSpace(os.Getenv("IMGBB_API_KEY"))

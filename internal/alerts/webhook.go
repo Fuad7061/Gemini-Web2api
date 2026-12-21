@@ -50,16 +50,28 @@ type Notifier struct {
 	slots    chan struct{}
 }
 
-var defaultNotifier = New("", defaultCooldown)
+var (
+	defaultNotifier = New("", defaultCooldown)
+	refreshNotifier = New("", 15*time.Minute)
+)
 
 // Configure updates the process-wide alert webhook settings.
 func Configure(webhookURL string, cooldown time.Duration) {
 	defaultNotifier.Configure(webhookURL, cooldown)
 }
 
+// ConfigureRefresh updates the optional auto-refresh webhook (e.g. local Camoufox refresher)
+// triggered automatically when an account becomes signed_out, independent of n8n.
+func ConfigureRefresh(refreshURL string, cooldown time.Duration) {
+	refreshNotifier.Configure(refreshURL, cooldown)
+}
+
 // Notify sends an alert via the process-wide notifier.
 func Notify(event, accountID, severity, message string, details map[string]any) {
 	defaultNotifier.Notify(event, accountID, severity, message, details)
+	if event == EventSignedOut {
+		refreshNotifier.Notify(event, accountID, severity, message, details)
+	}
 }
 
 // New creates a Notifier with the given webhook URL and deduplication cooldown.
