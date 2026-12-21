@@ -464,6 +464,29 @@ export function ExtensionsSettingsCard() {
   )
 }
 
+interface UsageWindowInfo {
+  used_ratio: number
+  reset_at?: string
+  remaining?: number
+}
+
+interface AccountUsageEntry {
+  account_id: string
+  state: string
+  error?: string
+  usage?: {
+    tier?: string
+    current?: UsageWindowInfo
+    weekly?: UsageWindowInfo
+    remaining_credits?: number
+    fetched_at?: string
+  }
+}
+
+interface PoolUsageResponse {
+  accounts: AccountUsageEntry[]
+}
+
 /**
  * GuestAndProxyOverview displays the active guest pool sessions and a global proxy pool
  * editor directly on the All Accounts page so users can see total capacity at a glance
@@ -476,6 +499,20 @@ export function GuestAndProxyOverview({ signedInCount }: { signedInCount: number
     queryKey: ['accounts-with-guests'],
     queryFn: () => api<AccountsWithGuestsResponse>('/api/accounts'),
     refetchInterval: 5000,
+  })
+  const usageQuery = useQuery({
+    queryKey: ['accounts-usage-panel'],
+    queryFn: () => api<PoolUsageResponse>('/api/accounts/usage'),
+    refetchInterval: 30000,
+  })
+  const refreshUsage = useMutation({
+    mutationFn: () => api<PoolUsageResponse>('/api/accounts/usage?refresh=true'),
+    onSuccess: (data) => {
+      client.setQueryData(['accounts-usage-panel'], data)
+      void client.invalidateQueries({ queryKey: ['accounts'] })
+      toast({ tone: 'success', title: 'Refreshed official Gemini quotas for all accounts' })
+    },
+    onError: (err: Error) => toast({ tone: 'error', title: 'Quota refresh failed', detail: err.message }),
   })
   const configQuery = useQuery({
     queryKey: ['config'],
@@ -629,6 +666,87 @@ export function GuestAndProxyOverview({ signedInCount }: { signedInCount: number
           </div>
         )}
       </Section>
+
+      {/* Account usage limits & reset times */}
+      {signedInCount > 0 && (
+        <Section
+          title="Account usage limits & reset times"
+          description="Live 5-hour and weekly quota usage from Gemini Web (jSf9Qc) with exact reset times to help plan rotation and cooldowns."
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-foreground-muted">
+              Click refresh to fetch the latest official quota directly from Google.
+            </span>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={refreshUsage.isPending}
+              onClick={() => refreshUsage.mutate()}
+            >
+              Refresh all quotas
+            </Button>
+          </div>
+          {(usageQuery.data?.accounts ?? []).length === 0 ? (
+            <p className="text-xs text-foreground-muted">No quota data yet. Click &ldquo;Refresh all quotas&rdquo; above.</p>
+          ) : (
+            <div className="overflow-x-auto rounded-md border border-border">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border bg-surface/60 text-foreground-muted">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Account</th>
+                    <th className="px-3 py-2 font-medium">Tier</th>
+                    <th className="px-3 py-2 font-medium">5-hour limit</th>
+                    <th className="px-3 py-2 font-medium">Weekly limit</th>
+                    <th className="px-3 py-2 text-right font-medium">Credits</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(usageQuery.data?.accounts ?? []).map((entry) => {
+                    const fmtWin = (w?: UsageWindowInfo) => {
+                      if (!w) return <span className="text-foreground-muted">—</span>
+                      const pct = Math.round(w.used_ratio * 100)
+                      const reset = w.reset_at ? new Date(w.reset_at).toLocaleString() : ''
+                      const tone = pct >= 90 ? 'danger' : pct >= 70 ? 'warning' : 'success'
+                      return (
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <Badge tone={tone}>{pct}% used</Badge>
+                            {w.remaining !== undefined && (
+                              <span className="text-foreground-muted">({w.remaining} left)</span>
+                            )}
+                          </div>
+                          {reset && (
+                            <span className="text-[11px] text-foreground-muted">Resets: {reset}</span>
+                          )}
+                        </div>
+                      )
+                    }
+                    return (
+                      <tr key={entry.account_id} className="border-b border-border last:border-b-0">
+                        <td className="px-3 py-2 font-mono font-medium">{entry.account_id}</td>
+                        <td className="px-3 py-2">{entry.usage?.tier || '—'}</td>
+                        <td className="px-3 py-2">
+                          {entry.error ? (
+                            <span className="text-danger">{entry.error}</span>
+                          ) : (
+                            fmtWin(entry.usage?.current)
+                          )}
+                        </td>
+                        <td className="px-3 py-2">{fmtWin(entry.usage?.weekly)}</td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums">
+                          {entry.usage?.remaining_credits !== undefined
+                            ? entry.usage.remaining_credits
+                            : '—'}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
+      )}
 
       {/* Global proxy pool quick editor */}
       <Section
