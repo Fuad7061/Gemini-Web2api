@@ -497,24 +497,37 @@ export function SettingsPage() {
       }}
     />
   )
-  const modelSelect = (current: string, onChange: (next: string) => void) => (
-    <Select
-      label={m.chooseModel}
-      size="sm"
-      value={current || '__none'}
-      className="w-full font-mono"
-      onValueChange={(next) => {
-        onChange(next === '__none' ? '' : next)
-      }}
-      options={[
-        ...(current ? [] : [{ value: '__none', label: m.chooseModel }]),
-        ...[...new Set([...(current ? [current] : []), ...catalog])].map((id) => ({
-          value: id,
-          label: id,
-        })),
-      ]}
-    />
-  )
+  const modelSelect = (current: string, onChange: (next: string) => void) => {
+    const expanded: string[] = []
+    for (const id of catalog) {
+      expanded.push(id)
+      const found = models.data?.models.find((item) => item.id === id)
+      if (found && found.thinking_levels && found.thinking_levels.length > 0) {
+        for (const lvl of found.thinking_levels) {
+          const variant = `${id}-${lvl.toLowerCase()}`
+          if (!expanded.includes(variant)) expanded.push(variant)
+        }
+      }
+    }
+    return (
+      <Select
+        label={m.chooseModel}
+        size="sm"
+        value={current || '__none'}
+        className="w-full font-mono"
+        onValueChange={(next) => {
+          onChange(next === '__none' ? '' : next)
+        }}
+        options={[
+          ...(current ? [] : [{ value: '__none', label: m.chooseModel }]),
+          ...[...new Set([...(current ? [current] : []), ...expanded])].map((id) => ({
+            value: id,
+            label: id,
+          })),
+        ]}
+      />
+    )
+  }
   const duration = (key: 'account_cooldown' | 'session_ttl' | 'init_timeout', label: string) => (
     <DurationInput
       id={key}
