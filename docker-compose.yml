@@ -10,34 +10,15 @@ services:
     ports:
       - "${PORT:-8007}:8007"
     environment:
+      # Minimal container-level settings only.
+      # All other settings (PROXY, PROXY_API_KEY, Guest Pool, Model Routing,
+      # Media Hosting, Alerts, Log Retention, etc.) are intentionally NOT set here
+      # so they stay UNLOCKED and fully editable in the Dashboard UI (persisted to /data/.env).
       - LISTEN_ADDR=0.0.0.0:8007
       - TZ=${TZ:-UTC}
-      - PROXY_API_KEY=${PROXY_API_KEY:-}
       - ADMIN_AUTH_ENABLED=${ADMIN_AUTH_ENABLED:-true}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
-      # Connect directly to your VPN_Proxy_Manager ports (21080-21120) or external proxies
-      # Example: http://vpn-proxy-manager:21080,http://vpn-proxy-manager:21081
-      - PROXY=${PROXY:-}
-      - GEMINI_SAVE_HISTORY=${GEMINI_SAVE_HISTORY:-false}
-      # Multi-guest pool (0 disables, 1..10 anonymous sessions spread across PROXY)
-      - GUEST_POOL_SIZE=${GUEST_POOL_SIZE:-2}
-      # Guest routing: fallback | offload-cheap | strict-signed-in
-      - GUEST_ROUTING_MODE=${GUEST_ROUTING_MODE:-fallback}
-      # Keep false so backend never silently downgrades to a weaker model
-      - ALLOW_MODEL_DOWNGRADE=${ALLOW_MODEL_DOWNGRADE:-false}
-      # Set true to strictly return 429 instead of falling back to guest/lower tier
-      - STRICT_MODEL=${STRICT_MODEL:-true}
-      # n8n webhook URL for expiry, CAPTCHA, and silent model-downgrade alerts
-      - ALERT_WEBHOOK_URL=${ALERT_WEBHOOK_URL:-}
-      - ALERT_COOLDOWN=${ALERT_COOLDOWN:-30m}
-      # External media hosting: tmpfiles.org first -> ImgBB -> FreeImage
-      - DEFAULT_IMAGE_RESPONSE_FORMAT=${DEFAULT_IMAGE_RESPONSE_FORMAT:-b64_json}
-      - MEDIA_HOST_ENABLED=${MEDIA_HOST_ENABLED:-true}
-      - MEDIA_HOST_ORDER=${MEDIA_HOST_ORDER:-tmpfiles,imgbb,freeimage}
-      - IMGBB_API_KEY=${IMGBB_API_KEY:-}
-      - FREEIMAGE_API_KEY=${FREEIMAGE_API_KEY:-}
-      # Lightweight VPS tuning
-      - LOG_MAX_TOTAL_MB=${LOG_MAX_TOTAL_MB:-50}
+      # Lightweight VPS runtime tuning
       - GOMEMLIMIT=${GOMEMLIMIT:-400MiB}
       - GOGC=${GOGC:-100}
     volumes:
