@@ -40,7 +40,15 @@ type browserLoginState struct {
 
 var (
 	vncTarget, _ = url.Parse("http://127.0.0.1:" + browserLoginWebPort)
-	vncProxy     = httputil.NewSingleHostReverseProxy(vncTarget)
+	vncProxy     = func() *httputil.ReverseProxy {
+		p := httputil.NewSingleHostReverseProxy(vncTarget)
+		p.ModifyResponse = func(resp *http.Response) error {
+			resp.Header.Set("X-Frame-Options", "SAMEORIGIN")
+			resp.Header.Set("Content-Security-Policy", "frame-ancestors 'self'")
+			return nil
+		}
+		return p
+	}()
 )
 
 // browserLoginAvailable reports whether the container has Xvfb, x11vnc, websockify, and chromium installed.

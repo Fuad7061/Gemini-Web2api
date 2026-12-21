@@ -145,8 +145,13 @@ func NewRouter(deps Deps) *gin.Engine {
 // securityHeaders 禁止页面被其他站点嵌入并关闭 MIME 嗅探与 Referer
 func securityHeaders(c *gin.Context) {
 	header := c.Writer.Header()
-	header.Set("X-Frame-Options", "DENY")
-	header.Set("Content-Security-Policy", "frame-ancestors 'none'")
+	if strings.HasPrefix(c.Request.URL.Path, "/api/browser-login/vnc/") {
+		header.Set("X-Frame-Options", "SAMEORIGIN")
+		header.Set("Content-Security-Policy", "frame-ancestors 'self'")
+	} else {
+		header.Set("X-Frame-Options", "DENY")
+		header.Set("Content-Security-Policy", "frame-ancestors 'none'")
+	}
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("Referrer-Policy", "no-referrer")
 	c.Next()
