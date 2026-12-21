@@ -96,9 +96,64 @@ export function GuestPoolCard() {
   })
 
   const data = query.data
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://your-domain.com'
+  const macCmd1 = `/Applications/Google\\ Chrome.app/Contents/MacOS/Google\\ Chrome --remote-debugging-port=9222`
+  const macCmd2 = `./gemini-web2api setup --cdp 127.0.0.1:9222 --remote ${origin}`
+
+  const copyText = (text: string, label: string) => {
+    void navigator.clipboard.writeText(text).then(() => {
+      toast({ tone: 'success', title: `Copied ${label}` })
+    })
+  }
+
   return (
-    <Section
-      title="Guest accounts (no login required)"
+    <div className="flex flex-col gap-3">
+      <Section
+        title="Easy sign-in guide (no technical setup required)"
+        description="Pick the easiest way to add your Google Gemini account to this VPS — keeping the server ultra-light (~30 MB RAM, no heavy background browser)."
+      >
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-md border border-border bg-surface p-3 text-xs">
+            <div className="mb-1.5 font-semibold text-foreground">
+              Method 1: Paste cookies (Recommended · 30 seconds)
+            </div>
+            <ol className="list-inside list-decimal space-y-1 text-foreground-muted">
+              <li>Install the free <strong>Cookie-Editor</strong> Chrome extension.</li>
+              <li>Open an <strong>Incognito</strong> window and sign in to <strong>gemini.google.com</strong>.</li>
+              <li>Click Cookie-Editor → <strong>Export</strong> → <strong>Export as JSON</strong>.</li>
+              <li>Paste it in the <strong>Import from cookie</strong> box below and click <strong>Import selected</strong>.</li>
+              <li><strong>Close the Incognito window</strong> (do NOT click Sign out) so cookies last much longer.</li>
+            </ol>
+          </div>
+          <div className="rounded-md border border-border bg-surface p-3 text-xs">
+            <div className="mb-1.5 font-semibold text-foreground">
+              Method 2: Sign in from MacBook Chrome (1-click copy)
+            </div>
+            <p className="mb-2 text-foreground-muted">
+              Direct Chrome decryption is Windows-only, so on macOS just copy these 2 commands into Terminal:
+            </p>
+            <div className="mb-1.5 flex items-center gap-1.5">
+              <code className="min-w-0 flex-1 overflow-x-auto rounded border border-border px-2 py-1 font-mono text-[11px] whitespace-nowrap">
+                {macCmd1}
+              </code>
+              <Button size="sm" variant="secondary" onClick={() => copyText(macCmd1, 'Step 1 command')}>
+                Copy
+              </Button>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <code className="min-w-0 flex-1 overflow-x-auto rounded border border-border px-2 py-1 font-mono text-[11px] whitespace-nowrap">
+                {macCmd2}
+              </code>
+              <Button size="sm" variant="secondary" onClick={() => copyText(macCmd2, 'Step 2 command')}>
+                Copy
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        title="Guest accounts (no login required)"
       description="Create automatic anonymous Gemini Web sessions for extra free capacity without cookies. Smaller credit limit and fewer models than signed-in accounts."
     >
       <div className="flex flex-col gap-4">
@@ -161,7 +216,8 @@ export function GuestPoolCard() {
           </div>
         </div>
       </div>
-    </Section>
+      </Section>
+    </div>
   )
 }
 
