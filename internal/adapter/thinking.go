@@ -236,17 +236,28 @@ type modelSuffix struct {
 	noThoughts bool
 }
 
-// takeModelSuffix 从模型名中去掉末尾的 (值) 或 @think=值 思考后缀并返回其思考设置
+// takeModelSuffix 从模型名中去掉末尾的 (值)、@think=值 或 -low/-medium/-high 思考后缀并返回其思考设置
 func takeModelSuffix(model *string) (modelSuffix, error) {
 	var value string
 	if base, think, ok := strings.Cut(*model, "@think="); ok {
 		*model, value = strings.TrimSpace(base), think
+	} else if open := strings.LastIndex(*model, "("); open >= 0 && strings.HasSuffix(*model, ")") {
+		*model, value = strings.TrimSpace((*model)[:open]), (*model)[open+1:len(*model)-1]
 	} else {
-		open := strings.LastIndex(*model, "(")
-		if open < 0 || !strings.HasSuffix(*model, ")") {
+		// Support hyphenated reasoning effort suffixes such as:
+		// gemini-helium-low, gemini-helium-medium, gemini-helium-high
+		lower := strings.ToLower(strings.TrimSpace(*model))
+		for _, suffix := range []string{"-minimal", "-low", "-medium", "-high", "-xhigh", "-max"} {
+			if strings.HasSuffix(lower, suffix) && len(lower) > len(suffix) {
+				trimmed := strings.TrimSpace(*model)
+				*model = trimmed[:len(trimmed)-len(suffix)]
+				value = suffix[1:]
+				break
+			}
+		}
+		if value == "" {
 			return modelSuffix{}, nil
 		}
-		*model, value = strings.TrimSpace((*model)[:open]), (*model)[open+1:len(*model)-1]
 	}
 	value = strings.ToLower(strings.TrimSpace(value))
 	if budget, err := strconv.Atoi(value); err == nil && budget >= -1 {
