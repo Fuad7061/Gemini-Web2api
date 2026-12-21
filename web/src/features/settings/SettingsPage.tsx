@@ -355,7 +355,8 @@ export function SettingsPage() {
   const config = useConfig()
   const accounts = useAccounts().data?.accounts ?? []
   const accountLabel = useAccountLabel()
-  const catalog = (useModels().data?.models ?? []).map((model) => model.id)
+  const models = useModels()
+  const catalog = (models.data?.models ?? []).map((model) => model.id)
   const [edited, setEdited] = useState<ServiceConfig | null>(null)
   const [password, setPassword] = useState('')
   const [browsing, setBrowsing] = useState<{ start: string; replace: (path: string) => void }>()
