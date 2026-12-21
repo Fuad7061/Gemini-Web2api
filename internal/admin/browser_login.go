@@ -198,6 +198,8 @@ func (h *handler) browserLoginStart(c *gin.Context) {
 		return
 	}
 	h.browserLogin.procs = append(h.browserLogin.procs, ws)
+	// Give websockify a brief moment to bind port 6080 before the iframe connects.
+	time.Sleep(500 * time.Millisecond)
 	h.browserLogin.status = "waiting"
 	h.browserLogin.mu.Unlock()
 
@@ -227,6 +229,8 @@ func (h *handler) browserLoginVNC(c *gin.Context) {
 		c.String(http.StatusServiceUnavailable, "Browser login session is not active.")
 		return
 	}
+	c.Header("X-Frame-Options", "SAMEORIGIN")
+	c.Header("Content-Security-Policy", "frame-ancestors 'self'")
 	c.Request.URL.Path = c.Param("filepath")
 	vncProxy.ServeHTTP(c.Writer, c.Request)
 }

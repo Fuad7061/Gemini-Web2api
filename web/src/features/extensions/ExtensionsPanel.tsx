@@ -160,7 +160,7 @@ function BrowserLoginModal({
             <Input
               value={proxy}
               onChange={(e) => setProxy(e.target.value)}
-              placeholder="socks5://vpnproxymanger.n8nbd.publicvm.com:21080"
+              placeholder="http://host:port or socks5://host:port (optional)"
               className="font-mono text-xs"
             />
           </div>
@@ -294,7 +294,7 @@ function BrowserLoginCard() {
               <Input
                 value={proxy}
                 onChange={(e) => setProxy(e.target.value)}
-                placeholder="socks5://vpnproxymanger.n8nbd.publicvm.com:21080"
+                placeholder="http://host:port or socks5://host:port (optional)"
                 className="font-mono text-xs"
               />
             </div>
