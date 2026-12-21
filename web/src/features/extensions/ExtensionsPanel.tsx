@@ -78,6 +78,125 @@ interface BrowserLoginStatus {
   novnc_url: string
 }
 
+function BrowserLoginModal({
+  accountId,
+  defaultProxy,
+  onClose,
+}: {
+  accountId: string
+  defaultProxy?: string
+  onClose: () => void
+}) {
+  const client = useQueryClient()
+  const [proxy, setProxy] = useState(defaultProxy ?? '')
+  const [started, setStarted] = useState(false)
+
+  const statusQuery = useQuery({
+    queryKey: ['browser-login-status'],
+    queryFn: () => api<BrowserLoginStatus>('/api/browser-login/status'),
+    refetchInterval: started ? 2000 : false,
+  })
+
+  const start = useMutation({
+    mutationFn: () =>
+      api<{ ok: boolean; status: string; novnc_url: string }>('/api/browser-login/start', {
+        method: 'POST',
+        json: { account_id: accountId, proxy: proxy.trim() },
+      }),
+    onSuccess: () => {
+      setStarted(true)
+      void statusQuery.refetch()
+    },
+    onError: (err: Error) => {
+      toast({ tone: 'error', title: 'Could not start browser login', detail: err.message })
+    },
+  })
+
+  const cancel = useMutation({
+    mutationFn: () => api('/api/browser-login/cancel', { method: 'POST' }),
+    onSettled: () => {
+      setStarted(false)
+      onClose()
+    },
+  })
+
+  useEffect(() => {
+    if (!started) return
+    const s = statusQuery.data
+    if (!s) return
+    if (s.status === 'done') {
+      void client.invalidateQueries({ queryKey: ['accounts'] })
+      void client.invalidateQueries({ queryKey: ['accounts-with-guests'] })
+      toast({
+        tone: 'success',
+        title: `Signed in again: ${s.account_id || accountId}`,
+        detail: 'Cookies updated in place and temporary browser closed.',
+      })
+      onClose()
+    } else if (s.status === 'error') {
+      toast({ tone: 'error', title: 'Browser login stopped', detail: s.error || 'Unknown error' })
+      onClose()
+    }
+  }, [started, statusQuery.data, client, accountId, onClose])
+
+  if (!started) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div className="w-full max-w-md rounded-lg border border-border bg-surface p-5 shadow-xl">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-base font-semibold">Sign in again: {accountId}</h3>
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-sm text-foreground-muted hover:text-foreground"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="mb-4 flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-foreground-muted">
+              Account proxy (optional — leave blank to keep/use pool)
+            </label>
+            <Input
+              value={proxy}
+              onChange={(e) => setProxy(e.target.value)}
+              placeholder="socks5://vpnproxymanger.n8nbd.publicvm.com:21080"
+              className="font-mono text-xs"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button variant="primary" loading={start.isPending} onClick={() => start.mutate()}>
+              Start sign-in
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-black">
+      <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
+        <div className="flex items-center gap-2 text-sm">
+          <span className="size-2 animate-pulse rounded-full bg-success" />
+          <span className="font-medium">Waiting for Google sign-in ({accountId})…</span>
+        </div>
+        <Button size="sm" variant="secondary" loading={cancel.isPending} onClick={() => cancel.mutate()}>
+          Cancel
+        </Button>
+      </div>
+      <iframe
+        title="Google Re-login Browser"
+        src={statusQuery.data?.novnc_url || '/api/browser-login/vnc/vnc.html?autoconnect=true&resize=scale&path=api/browser-login/vnc/websockify'}
+        className="h-full w-full flex-1 border-0 bg-black"
+      />
+    </div>
+  )
+}
+
 function BrowserLoginCard() {
   const client = useQueryClient()
   const [proxy, setProxy] = useState('')
@@ -739,6 +858,7 @@ export function GuestAndProxyOverview({ signedInCount }: { signedInCount: number
 
   const [proxyText, setProxyText] = useState('')
   const [proxyDirty, setProxyDirty] = useState(false)
+  const [reloginAccount, setReloginAccount] = useState<string | null>(null)
 
   useEffect(() => {
     if (configQuery.data && !proxyDirty) {
@@ -916,6 +1036,7 @@ export function GuestAndProxyOverview({ signedInCount }: { signedInCount: number
                     <th className="px-3 py-2 font-medium">5-hour limit</th>
                     <th className="px-3 py-2 font-medium">Weekly limit</th>
                     <th className="px-3 py-2 text-right font-medium">Credits</th>
+                    <th className="px-3 py-2 text-right font-medium">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -956,6 +1077,15 @@ export function GuestAndProxyOverview({ signedInCount }: { signedInCount: number
                             ? entry.usage.remaining_credits
                             : '—'}
                         </td>
+                        <td className="px-3 py-2 text-right">
+                          <Button
+                            size="sm"
+                            variant={entry.state === 'auth_required' ? 'primary' : 'secondary'}
+                            onClick={() => setReloginAccount(entry.account_id)}
+                          >
+                            Sign in again
+                          </Button>
+                        </td>
                       </tr>
                     )
                   })}
@@ -964,6 +1094,12 @@ export function GuestAndProxyOverview({ signedInCount }: { signedInCount: number
             </div>
           )}
         </Section>
+      )}
+      {reloginAccount && (
+        <BrowserLoginModal
+          accountId={reloginAccount}
+          onClose={() => setReloginAccount(null)}
+        />
       )}
 
       {/* Global proxy pool quick editor */}

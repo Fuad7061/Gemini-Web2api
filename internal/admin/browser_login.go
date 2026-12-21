@@ -32,6 +32,7 @@ type browserLoginState struct {
 	accountID string
 	errMsg    string
 	proxy     string
+	targetID  string
 	tempDir   string
 	cancel    context.CancelFunc
 	procs     []*exec.Cmd
@@ -104,10 +105,12 @@ func (h *handler) browserLoginStart(c *gin.Context) {
 		return
 	}
 	var body struct {
-		Proxy string `json:"proxy"`
+		Proxy     string `json:"proxy"`
+		AccountID string `json:"account_id"`
 	}
 	_ = c.ShouldBindJSON(&body)
 	proxyURL := strings.TrimSpace(body.Proxy)
+	targetID := strings.TrimSpace(body.AccountID)
 
 	h.browserLogin.mu.Lock()
 	if h.browserLogin.active {
@@ -125,6 +128,7 @@ func (h *handler) browserLoginStart(c *gin.Context) {
 	h.browserLogin.accountID = ""
 	h.browserLogin.errMsg = ""
 	h.browserLogin.proxy = proxyURL
+	h.browserLogin.targetID = targetID
 	h.browserLogin.tempDir = tempDir
 	h.browserLogin.cancel = cancel
 	h.browserLogin.procs = nil
@@ -197,7 +201,7 @@ func (h *handler) browserLoginStart(c *gin.Context) {
 	h.browserLogin.status = "waiting"
 	h.browserLogin.mu.Unlock()
 
-	go h.watchBrowserLogin(ctx, proxyURL)
+	go h.watchBrowserLogin(ctx, targetID, proxyURL)
 
 	c.JSON(http.StatusOK, gin.H{
 		"ok":        true,
@@ -227,7 +231,7 @@ func (h *handler) browserLoginVNC(c *gin.Context) {
 	vncProxy.ServeHTTP(c.Writer, c.Request)
 }
 
-func (h *handler) watchBrowserLogin(ctx context.Context, proxyURL string) {
+func (h *handler) watchBrowserLogin(ctx context.Context, targetID string, proxyURL string) {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 
@@ -250,7 +254,7 @@ func (h *handler) watchBrowserLogin(ctx context.Context, proxyURL string) {
 			if !strings.Contains(cookieHeader, "__Secure-1PSID=") || !strings.Contains(cookieHeader, "SAPISID=") {
 				continue
 			}
-			accountID, importErr := h.Accounts.ImportCookie(ctx, cookieHeader, "", proxyURL, 0)
+			accountID, importErr := h.Accounts.ImportCookie(ctx, cookieHeader, targetID, proxyURL, 0)
 			h.browserLogin.mu.Lock()
 			if importErr != nil {
 				h.browserLogin.status = "error"
