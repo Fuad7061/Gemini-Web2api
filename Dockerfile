@@ -22,11 +22,14 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM debian:trixie-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates tzdata xvfb x11vnc novnc websockify \
-    python3 python3-pip libgtk-3-0 libdbus-glib-1-2 libx11-xcb1 libasound2t64 libxt6 \
-    && pip3 install --no-cache-dir --break-system-packages camoufox \
+    python3 python3-pip python3-venv \
+    libgtk-3-0t64 libdbus-glib-1-2t64 libx11-xcb1 libasound2t64 libxt6t64 \
+    libpci3 libegl1 libgl1 libglib2.0-0t64 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip3 install --no-cache-dir --break-system-packages camoufox \
     && python3 -m camoufox fetch \
-    && rm -rf /var/lib/apt/lists/* \
-    && useradd --uid 1000 --user-group --home-dir /data --no-create-home gemini \
+    && chmod -R a+rX /root/.cache/camoufox || true
+RUN useradd --uid 1000 --user-group --home-dir /data --no-create-home gemini \
     && mkdir -p /data /usr/local/share/gemini-web2api && chown gemini:gemini /data
 COPY scripts/camoufox_refresher/vnc_login.py /usr/local/share/gemini-web2api/vnc_login.py
 WORKDIR /data
