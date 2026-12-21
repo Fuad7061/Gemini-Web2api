@@ -21,10 +21,14 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 
 FROM debian:trixie-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates tzdata xvfb x11vnc novnc websockify chromium \
+    ca-certificates tzdata xvfb x11vnc novnc websockify \
+    python3 python3-pip libgtk-3-0 libdbus-glib-1-2 libx11-xcb1 libasound2t64 libxt6 \
+    && pip3 install --no-cache-dir --break-system-packages camoufox \
+    && python3 -m camoufox fetch \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 1000 --user-group --home-dir /data --no-create-home gemini \
-    && mkdir /data && chown gemini:gemini /data
+    && mkdir -p /data /usr/local/share/gemini-web2api && chown gemini:gemini /data
+COPY scripts/camoufox_refresher/vnc_login.py /usr/local/share/gemini-web2api/vnc_login.py
 WORKDIR /data
 ENV LISTEN_ADDR=0.0.0.0:8007 \
     GOMEMLIMIT=400MiB \

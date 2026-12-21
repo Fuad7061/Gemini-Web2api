@@ -2,18 +2,16 @@ package admin
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+	"net/http"
 
-	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 )
 
@@ -21,21 +19,21 @@ const (
 	browserLoginDisplay = ":99"
 	browserLoginVNCPort = "5900"
 	browserLoginWebPort = "6080"
-	browserLoginCDPPort = "19222"
 	browserLoginTimeout = 5 * time.Minute
 )
 
 type browserLoginState struct {
-	mu        sync.Mutex
-	active    bool
-	status    string // idle | starting | waiting | done | error
-	accountID string
-	errMsg    string
-	proxy     string
-	targetID  string
-	tempDir   string
-	cancel    context.CancelFunc
-	procs     []*exec.Cmd
+	mu         sync.Mutex
+	active     bool
+	status     string // idle | starting | waiting | done | error
+	accountID  string
+	errMsg     string
+	proxy      string
+	targetID   string
+	tempDir    string
+	cookieFile string
+	cancel     context.CancelFunc
+	procs      []*exec.Cmd
 }
 
 var (
@@ -51,23 +49,27 @@ var (
 	}()
 )
 
-// browserLoginAvailable reports whether the container has Xvfb, x11vnc, websockify, and chromium installed.
-func browserLoginAvailable() bool {
-	for _, bin := range []string{"Xvfb", "x11vnc", "websockify"} {
-		if _, err := exec.LookPath(bin); err != nil {
-			return false
-		}
+func findCamoufoxScript() string {
+	candidates := []string{
+		"/usr/local/share/gemini-web2api/vnc_login.py",
+		filepath.Join("scripts", "camoufox_refresher", "vnc_login.py"),
 	}
-	return findChromiumBinary() != ""
-}
-
-func findChromiumBinary() string {
-	for _, name := range []string{"chromium", "chromium-browser", "google-chrome"} {
-		if p, err := exec.LookPath(name); err == nil {
+	for _, p := range candidates {
+		if _, err := os.Stat(p); err == nil {
 			return p
 		}
 	}
 	return ""
+}
+
+// browserLoginAvailable reports whether Xvfb, x11vnc, websockify, python3, and vnc_login.py are present.
+func browserLoginAvailable() bool {
+	for _, bin := range []string{"Xvfb", "x11vnc", "websockify", "python3"} {
+		if _, err := exec.LookPath(bin); err != nil {
+			return false
+		}
+	}
+	return findCamoufoxScript() != ""
 }
 
 func (s *browserLoginState) stopLocked() {
@@ -87,6 +89,7 @@ func (s *browserLoginState) stopLocked() {
 		_ = os.RemoveAll(s.tempDir)
 		s.tempDir = ""
 	}
+	s.cookieFile = ""
 	s.active = false
 }
 
@@ -109,7 +112,7 @@ func (h *handler) browserLoginStatus(c *gin.Context) {
 
 func (h *handler) browserLoginStart(c *gin.Context) {
 	if !browserLoginAvailable() {
-		writeError(c, http.StatusNotImplemented, "browser_unavailable", "Embedded browser tools (Xvfb/x11vnc/websockify/chromium) are not installed in this environment.")
+		writeError(c, http.StatusNotImplemented, "browser_unavailable", "Embedded Camoufox login tools (Xvfb/x11vnc/websockify/camoufox) are not installed in this environment.")
 		return
 	}
 	var body struct {
@@ -124,12 +127,13 @@ func (h *handler) browserLoginStart(c *gin.Context) {
 	if h.browserLogin.active {
 		h.browserLogin.stopLocked()
 	}
-	tempDir, err := os.MkdirTemp("", "gemini-browser-login-*")
+	tempDir, err := os.MkdirTemp("", "gemini-camoufox-login-*")
 	if err != nil {
 		h.browserLogin.mu.Unlock()
 		writeError(c, http.StatusInternalServerError, "server_error", err.Error())
 		return
 	}
+	cookieFile := filepath.Join(tempDir, "cookies.txt")
 	ctx, cancel := context.WithTimeout(context.Background(), browserLoginTimeout)
 	h.browserLogin.active = true
 	h.browserLogin.status = "starting"
@@ -138,6 +142,7 @@ func (h *handler) browserLoginStart(c *gin.Context) {
 	h.browserLogin.proxy = proxyURL
 	h.browserLogin.targetID = targetID
 	h.browserLogin.tempDir = tempDir
+	h.browserLogin.cookieFile = cookieFile
 	h.browserLogin.cancel = cancel
 	h.browserLogin.procs = nil
 
@@ -154,34 +159,22 @@ func (h *handler) browserLoginStart(c *gin.Context) {
 	h.browserLogin.procs = append(h.browserLogin.procs, xvfb)
 	time.Sleep(400 * time.Millisecond)
 
-	// 2. Chromium pointing to Google login -> Gemini
-	args := []string{
-		"--no-sandbox",
-		"--disable-dev-shm-usage",
-		"--disable-gpu",
-		"--no-first-run",
-		"--no-default-browser-check",
-		"--window-size=1280,800",
-		"--window-position=0,0",
-		"--user-data-dir=" + tempDir,
-		"--remote-debugging-port=" + browserLoginCDPPort,
-		"--remote-allow-origins=*",
-	}
+	// 2. Camoufox (stealth-patched Firefox) pointing to Google Sign-in -> Gemini
+	pyArgs := []string{findCamoufoxScript(), "--out", cookieFile, "--timeout", "290"}
 	if proxyURL != "" {
-		args = append(args, "--proxy-server="+proxyURL)
+		pyArgs = append(pyArgs, "--proxy", proxyURL)
 	}
-	args = append(args, "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fgemini.google.com%2Fapp")
-	chromium := exec.CommandContext(ctx, findChromiumBinary(), args...)
-	chromium.Env = append(os.Environ(), "DISPLAY="+browserLoginDisplay)
-	if err := chromium.Start(); err != nil {
+	camoufox := exec.CommandContext(ctx, "python3", pyArgs...)
+	camoufox.Env = append(os.Environ(), "DISPLAY="+browserLoginDisplay)
+	if err := camoufox.Start(); err != nil {
 		h.browserLogin.status = "error"
-		h.browserLogin.errMsg = "Chromium failed: " + err.Error()
+		h.browserLogin.errMsg = "Camoufox failed: " + err.Error()
 		h.browserLogin.stopLocked()
 		h.browserLogin.mu.Unlock()
-		writeError(c, http.StatusInternalServerError, "server_error", "Chromium failed: "+err.Error())
+		writeError(c, http.StatusInternalServerError, "server_error", "Camoufox failed: "+err.Error())
 		return
 	}
-	h.browserLogin.procs = append(h.browserLogin.procs, chromium)
+	h.browserLogin.procs = append(h.browserLogin.procs, camoufox)
 
 	// 3. x11vnc serving the virtual display locally only
 	x11vnc := exec.CommandContext(ctx, "x11vnc", "-display", browserLoginDisplay, "-nopw", "-localhost", "-rfbport", browserLoginVNCPort, "-forever", "-shared", "-quiet")
@@ -206,12 +199,11 @@ func (h *handler) browserLoginStart(c *gin.Context) {
 		return
 	}
 	h.browserLogin.procs = append(h.browserLogin.procs, ws)
-	// Give websockify a brief moment to bind port 6080 before the iframe connects.
 	time.Sleep(500 * time.Millisecond)
 	h.browserLogin.status = "waiting"
 	h.browserLogin.mu.Unlock()
 
-	go h.watchBrowserLogin(ctx, targetID, proxyURL)
+	go h.watchBrowserLogin(ctx, targetID, proxyURL, cookieFile)
 
 	c.JSON(http.StatusOK, gin.H{
 		"ok":        true,
@@ -243,7 +235,7 @@ func (h *handler) browserLoginVNC(c *gin.Context) {
 	vncProxy.ServeHTTP(c.Writer, c.Request)
 }
 
-func (h *handler) watchBrowserLogin(ctx context.Context, targetID string, proxyURL string) {
+func (h *handler) watchBrowserLogin(ctx context.Context, targetID string, proxyURL string, cookieFile string) {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 
@@ -259,10 +251,11 @@ func (h *handler) watchBrowserLogin(ctx context.Context, targetID string, proxyU
 			h.browserLogin.mu.Unlock()
 			return
 		case <-ticker.C:
-			cookieHeader, err := readCDPCookies(ctx)
-			if err != nil || cookieHeader == "" {
+			raw, err := os.ReadFile(cookieFile)
+			if err != nil {
 				continue
 			}
+			cookieHeader := strings.TrimSpace(string(raw))
 			if !strings.Contains(cookieHeader, "__Secure-1PSID=") || !strings.Contains(cookieHeader, "SAPISID=") {
 				continue
 			}
@@ -281,57 +274,4 @@ func (h *handler) watchBrowserLogin(ctx context.Context, targetID string, proxyU
 			return
 		}
 	}
-}
-
-func readCDPCookies(ctx context.Context) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+browserLoginCDPPort+"/json/version", nil)
-	if err != nil {
-		return "", err
-	}
-	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	var ver struct {
-		WebSocketDebuggerURL string `json:"webSocketDebuggerUrl"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&ver); err != nil || ver.WebSocketDebuggerURL == "" {
-		return "", fmt.Errorf("missing debugger url")
-	}
-	wsCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	conn, _, err := websocket.Dial(wsCtx, ver.WebSocketDebuggerURL, nil)
-	if err != nil {
-		return "", err
-	}
-	defer conn.Close(websocket.StatusNormalClosure, "")
-	cmd := []byte(`{"id":1,"method":"Storage.getCookies"}`)
-	if err := conn.Write(wsCtx, websocket.MessageText, cmd); err != nil {
-		return "", err
-	}
-	_, raw, err := conn.Read(wsCtx)
-	if err != nil {
-		return "", err
-	}
-	var out struct {
-		Result struct {
-			Cookies []struct {
-				Name   string `json:"name"`
-				Value  string `json:"value"`
-				Domain string `json:"domain"`
-			} `json:"cookies"`
-		} `json:"result"`
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return "", err
-	}
-	var pairs []string
-	for _, ck := range out.Result.Cookies {
-		if strings.Contains(ck.Domain, "google.com") && ck.Name != "" && ck.Value != "" {
-			pairs = append(pairs, ck.Name+"="+ck.Value)
-		}
-	}
-	return strings.Join(pairs, "; "), nil
 }
