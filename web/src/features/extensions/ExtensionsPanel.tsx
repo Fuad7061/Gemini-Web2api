@@ -69,6 +69,153 @@ function useExtensions() {
  * GuestPoolCard lets users create, remove, and configure anonymous guest sessions
  * directly from the Import Account page with zero cookies required.
  */
+interface BrowserLoginStatus {
+  available: boolean
+  active: boolean
+  status: 'idle' | 'starting' | 'waiting' | 'done' | 'error'
+  account_id?: string
+  error?: string
+  novnc_url: string
+}
+
+function BrowserLoginCard() {
+  const client = useQueryClient()
+  const [proxy, setProxy] = useState('')
+  const [modalOpen, setModalOpen] = useState(false)
+  const [setupOpen, setSetupOpen] = useState(false)
+
+  const statusQuery = useQuery({
+    queryKey: ['browser-login-status'],
+    queryFn: () => api<BrowserLoginStatus>('/api/browser-login/status'),
+    refetchInterval: modalOpen ? 2000 : false,
+  })
+
+  const start = useMutation({
+    mutationFn: () =>
+      api<{ ok: boolean; status: string; novnc_url: string }>('/api/browser-login/start', {
+        method: 'POST',
+        json: { proxy: proxy.trim() },
+      }),
+    onSuccess: () => {
+      setSetupOpen(false)
+      setModalOpen(true)
+      void statusQuery.refetch()
+    },
+    onError: (err: Error) => {
+      toast({ tone: 'error', title: 'Could not start browser login', detail: err.message })
+    },
+  })
+
+  const cancel = useMutation({
+    mutationFn: () => api('/api/browser-login/cancel', { method: 'POST' }),
+    onSettled: () => {
+      setModalOpen(false)
+      void statusQuery.refetch()
+    },
+  })
+
+  useEffect(() => {
+    if (!modalOpen) return
+    const s = statusQuery.data
+    if (!s) return
+    if (s.status === 'done') {
+      setModalOpen(false)
+      void client.invalidateQueries({ queryKey: ['accounts'] })
+      void client.invalidateQueries({ queryKey: ['accounts-with-guests'] })
+      toast({
+        tone: 'success',
+        title: `Signed in & saved account${s.account_id ? `: ${s.account_id}` : ''}`,
+        detail: 'Temporary browser closed automatically to save RAM & CPU. Cookies will auto-rotate every 10 minutes.',
+      })
+    } else if (s.status === 'error') {
+      setModalOpen(false)
+      toast({ tone: 'error', title: 'Browser login stopped', detail: s.error || 'Unknown error' })
+    }
+  }, [modalOpen, statusQuery.data, client])
+
+  return (
+    <>
+      <Section
+        title="Sign in with browser (built-in noVNC)"
+        description="Opens a temporary light browser right inside this page so you can sign in to Google Gemini easily. Cookies are saved & auto-rotated, and the browser shuts down immediately after login (0% idle CPU)."
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="primary"
+            onClick={() => setSetupOpen(true)}
+            disabled={statusQuery.data?.available === false}
+          >
+            Sign in with browser
+          </Button>
+          {statusQuery.data?.available === false && (
+            <span className="text-xs text-foreground-muted">
+              Available inside the updated Docker container (Xvfb + noVNC + Chromium).
+            </span>
+          )}
+        </div>
+      </Section>
+
+      {setupOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-lg border border-border bg-surface p-5 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-semibold">Sign in with browser</h3>
+              <button
+                type="button"
+                onClick={() => setSetupOpen(false)}
+                className="text-sm text-foreground-muted hover:text-foreground"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="mb-4 flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-foreground-muted">
+                Account proxy (optional — leave blank to use global proxy pool)
+              </label>
+              <Input
+                value={proxy}
+                onChange={(e) => setProxy(e.target.value)}
+                placeholder="socks5://vpnproxymanger.n8nbd.publicvm.com:21080"
+                className="font-mono text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setSetupOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" loading={start.isPending} onClick={() => start.mutate()}>
+                Start sign-in
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-black">
+          <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
+            <div className="flex items-center gap-2 text-sm">
+              <span className="size-2 animate-pulse rounded-full bg-success" />
+              <span className="font-medium">Waiting for Google sign-in…</span>
+              <span className="hidden text-xs text-foreground-muted sm:inline">
+                Window closes automatically once Gemini loads.
+              </span>
+            </div>
+            <Button size="sm" variant="secondary" loading={cancel.isPending} onClick={() => cancel.mutate()}>
+              Cancel
+            </Button>
+          </div>
+          <iframe
+            title="Google Sign-in Browser"
+            src={statusQuery.data?.novnc_url || '/api/browser-login/vnc/vnc.html?autoconnect=true&resize=scale&path=api/browser-login/vnc/websockify'}
+            className="h-full w-full flex-1 border-0 bg-black"
+          />
+        </div>
+      )}
+    </>
+  )
+}
+
 export function GuestPoolCard() {
   const client = useQueryClient()
   const query = useExtensions()
@@ -108,6 +255,7 @@ export function GuestPoolCard() {
 
   return (
     <div className="flex flex-col gap-3">
+      <BrowserLoginCard />
       <Section
         title="Easy sign-in guide (no technical setup required)"
         description="Pick the easiest way to add your Google Gemini account to this VPS — keeping the server ultra-light (~30 MB RAM, no heavy background browser)."

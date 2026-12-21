@@ -49,9 +49,10 @@ type handler struct {
 	attempts  loginAttempts
 	pairing   pairingTokens
 	snapshots browserSnapshots
-	tasks     accountTasks
-	resets    counterResets
-	eventsMu  sync.Mutex
+	tasks        accountTasks
+	resets       counterResets
+	browserLogin browserLoginState
+	eventsMu     sync.Mutex
 	snapAt    time.Time
 	snap      eventSnapshot
 }
@@ -88,6 +89,10 @@ func Mount(router *gin.Engine, deps Deps) {
 	api.GET("/stats/model-accounts", h.getModelAccountStats)
 	api.POST("/stats/model-accounts/reset", h.resetModelAccountStats)
 	api.POST("/storage/clear-logs", h.clearStorageLogs)
+	api.GET("/browser-login/status", h.browserLoginStatus)
+	api.POST("/browser-login/start", h.browserLoginStart)
+	api.POST("/browser-login/cancel", h.browserLoginCancel)
+	api.Any("/browser-login/vnc/*filepath", h.browserLoginVNC)
 	api.PUT("/accounts/:id", h.updateAccount)
 	api.DELETE("/accounts/:id", h.deleteAccount)
 	api.POST("/accounts/:id/verify", h.verifyAccount)
