@@ -479,7 +479,7 @@ export function GuestAndProxyOverview({ signedInCount }: { signedInCount: number
   })
   const configQuery = useQuery({
     queryKey: ['config'],
-    queryFn: () => api<ServiceConfigProxy>('/api/settings'),
+    queryFn: () => api<ServiceConfigProxy>('/api/config'),
   })
 
   const [proxyText, setProxyText] = useState('')
@@ -515,7 +515,7 @@ export function GuestAndProxyOverview({ signedInCount }: { signedInCount: number
         .map((s) => s.trim())
         .filter(Boolean)
         .join(',')
-      return api<ServiceConfigProxy>('/api/settings', { method: 'PUT', json: { proxy: joined } })
+      return api<ServiceConfigProxy>('/api/config', { method: 'PUT', json: { proxy: joined } })
     },
     onSuccess: () => {
       setProxyDirty(false)
