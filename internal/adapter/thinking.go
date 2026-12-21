@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Mag1cFall/Gemini-Web2API/internal/claude"
+	"github.com/Mag1cFall/Gemini-Web2API/internal/config"
 	"github.com/Mag1cFall/Gemini-Web2API/internal/gemini"
 )
 
@@ -237,7 +238,12 @@ type modelSuffix struct {
 }
 
 // takeModelSuffix 从模型名中去掉末尾的 (值)、@think=值 或 -low/-medium/-high 思考后缀并返回其思考设置
+// First resolves MODEL_MAPPING aliases so mappings like "gemini-pro-latest:gemini-helium-low"
+// automatically extract both the base model ("gemini-helium") and the reasoning effort ("low").
 func takeModelSuffix(model *string) (modelSuffix, error) {
+	if mapped := config.MapModel(*model); mapped != *model {
+		*model = mapped
+	}
 	var value string
 	if base, think, ok := strings.Cut(*model, "@think="); ok {
 		*model, value = strings.TrimSpace(base), think

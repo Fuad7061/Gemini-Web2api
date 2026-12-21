@@ -143,7 +143,9 @@ func catalogOf(accounts []balancer.CatalogAccount) []CatalogModel {
 			continue
 		}
 		mapped := aliases[alias]
-		if gemini.NormalizeModelID(mapped) == gemini.DefaultModelID {
+		baseMapped := mapped
+		_, _ = takeModelSuffix(&baseMapped)
+		if gemini.NormalizeModelID(baseMapped) == gemini.DefaultModelID {
 			if len(byID) == 0 {
 				continue
 			}
@@ -156,7 +158,7 @@ func catalogOf(accounts []balancer.CatalogAccount) []CatalogModel {
 		var target CatalogModel
 		matched, hasOpen := false, false
 		for _, account := range accounts {
-			resolved, err := account.Client.ResolveModel(mapped)
+			resolved, err := account.Client.ResolveModel(baseMapped)
 			if err != nil {
 				continue
 			}
