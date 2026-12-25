@@ -131,8 +131,11 @@ func parseToolOptions(payload []any) map[Feature][]toolOption {
 // nativeImageRatios 是官网菜单之外上游按原值生成的图片宽高比
 var nativeImageRatios = []string{"2:3", "21:9", "1:8", "8:1"}
 
-// imageAspectRatios 是生图支持的全部宽高比（官网菜单与原生比例），用于比对 size 与 aspect_ratio 的目标比例
-var imageAspectRatios = []string{"1:1", "9:16", "3:4", "4:3", "16:9", "2:3", "21:9", "1:8", "8:1"}
+// imageAspectRatios lists all 14 official Gemini 3.1 Flash Image (Nano Banana 2) aspect ratios.
+var imageAspectRatios = []string{
+	"1:1", "3:2", "2:3", "3:4", "1:4", "4:1", "4:3",
+	"4:5", "5:4", "1:8", "8:1", "9:16", "16:9", "21:9",
+}
 
 // toolChoice 是生成请求选中的工具选项：options 写入 55 槽，sources 为其中 Sources 组的选项，aspectRatio 为请求宽高比时选中的标签，aspectOrder 与 durationOrder 为选中的宽高比与视频时长在官网菜单中的序号（从 1 起），count 为选中的生图张数
 type toolChoice struct {

@@ -121,8 +121,26 @@ export const imageAspectRatios = [
 // videoAspectRatios 是视频的横屏与竖屏宽高比
 export const videoAspectRatios = ['16:9', '9:16']
 
-// imageSizes 是 OpenAI 图像接口的 size 取值
-export const imageSizes = ['1024x1024', '1536x1024', '1024x1536']
+// imageSizes lists OpenAI pixel sizes and direct Gemini 3.1 Flash Image aspect ratios
+export const imageSizes = [
+  '1:1',
+  '9:16',
+  '16:9',
+  '3:2',
+  '2:3',
+  '3:4',
+  '4:3',
+  '4:5',
+  '5:4',
+  '1:4',
+  '4:1',
+  '1:8',
+  '8:1',
+  '21:9',
+  '1024x1024',
+  '1536x1024',
+  '1024x1536',
+]
 
 // videoSizes 是 OpenAI 视频接口各宽高比对应的 size
 const videoSizes: Record<string, string> = { '16:9': '1280x720', '9:16': '720x1280' }
